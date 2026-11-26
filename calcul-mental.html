@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Calcul mental">
+<meta name="theme-color" content="#1f47d6">
+<title>Calcul mental</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, for kids: cheerful, calm enough to concentrate
+   IDEA a school notebook: blue cover while listening, ruled page with red margin for the answer key
+   PICTURE the big round yellow Go button, then the huge counter inside a countdown ring
+   COLOUR cobalt #1f47d6 field, white ink, sun yellow #ffd23f accent, notebook paper with blue rules and red margin
+   TYPE rounded: ui-rounded / Fredoka for digits and titles + Nunito
+   LAYOUT one screen; title and Configurer on top, Go in the middle, summary under it; same on iPad, larger */
+:root{color-scheme:light;--blue:#1f47d6;--deep:#15339e;--sun:#ffd23f;--sunD:#d29a00;--ink:#16204a;--soft:#5b6690;--paper:#fffef8;--rule:#cdd9f4;--red:#ee6a6a;--line:#dce1f1;--tint:#eef1fb;--disp:ui-rounded,Fredoka,Nunito,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--blue);color:#fff;font:17px/1.5 Nunito,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+h1,h2{font-family:var(--disp);font-weight:700;letter-spacing:-.01em;line-height:1.05;margin:0}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.screen.on{display:flex}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;width:100%;max-width:1000px;margin:0 auto}
+h1{font-size:clamp(30px,7vw,48px)}
+.pill{min-height:48px;padding:0 22px;border-radius:999px;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.12);font-weight:800;font-size:17px}
+.pill:active{background:rgba(255,255,255,.28)}
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,4vh,40px);padding-block:14px}
+.go{width:min(62vw,44vh,340px);aspect-ratio:1/1;border:0;border-radius:50%;background:radial-gradient(circle at 50% 32%,#ffe68a,var(--sun) 52%,#f6b900);color:var(--ink);font:700 clamp(60px,17vw,124px)/1 var(--disp);box-shadow:0 14px 0 var(--sunD),0 30px 40px rgba(5,15,60,.35);transition:transform .08s,box-shadow .08s}
+.go:active{transform:translateY(10px);box-shadow:0 4px 0 var(--sunD),0 12px 18px rgba(5,15,60,.35)}
+.go:disabled{filter:grayscale(.85);opacity:.55;transform:none}
+.sum{text-align:center;max-width:34em}
+.syms{display:flex;gap:10px;justify-content:center;margin-bottom:10px}
+.sym{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font:700 26px/1 var(--disp);background:rgba(255,255,255,.1);color:rgba(255,255,255,.35)}
+.sym.on{background:#fff;color:var(--blue)}
+.sum p{margin:0;font-weight:800;font-size:18px}
+.sum .soft{font-weight:600;font-size:15px;opacity:.85;margin-top:2px}
+.msg{max-width:30em;text-align:center;background:#fff;color:var(--ink);border-radius:14px;padding:12px 16px;margin:0;font-weight:700}
+/* exercise */
+.dial{--s:min(78vw,54vh,440px);width:var(--s);height:var(--s);position:relative}
+.dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.track{fill:none;stroke:rgba(255,255,255,.16);stroke-width:12}
+.arc{fill:none;stroke:var(--sun);stroke-width:12;stroke-linecap:round;stroke-dasharray:578.05;stroke-dashoffset:578.05}
+.num{position:absolute;inset:0;display:grid;place-items:center}
+.num>div{display:flex;align-items:baseline;gap:.12em}
+#cur{font:700 calc(var(--s)*.4)/1 var(--disp);font-variant-numeric:tabular-nums}
+.of{font:600 calc(var(--s)*.12)/1 var(--disp);opacity:.75;white-space:nowrap}
+.phase{display:flex;align-items:center;gap:12px;font-weight:800;font-size:21px;margin:0;min-height:32px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--sun);opacity:.25}
+.speaking .dot{opacity:1;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.6);opacity:.45}}
+#stop{align-self:center;border-color:rgba(255,255,255,.35);background:transparent}
+/* answer key */
+.sheet{width:100%;max-width:600px;margin:0 auto;background:var(--paper);color:var(--ink);border-radius:18px;box-shadow:0 10px 0 var(--deep);position:relative;padding:22px 20px 28px 0;overflow:hidden;flex:none}
+.sheet::before{content:"";position:absolute;top:0;bottom:0;left:62px;width:2px;background:var(--red);opacity:.75}
+.shead{padding-left:78px;margin-bottom:8px}
+.shead h2{font-size:clamp(32px,7vw,42px)}
+.shead p{margin:4px 0 14px;color:var(--soft);font-size:15px;font-weight:700}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:baseline;min-height:50px;padding-top:12px;border-bottom:1px solid var(--rule);font:600 clamp(22px,5.6vw,28px)/1.3 var(--disp);font-variant-numeric:tabular-nums}
+.list .n{width:62px;flex:none;text-align:right;padding-right:12px;color:var(--soft);font-size:.68em}
+.list .eq{padding-left:16px;white-space:nowrap}
+.list b{color:var(--blue)}
+.btn{min-height:50px;padding:0 22px;border-radius:999px;border:0;font-weight:800;font-size:17px}
+.btn.sun{background:var(--sun);color:var(--ink);box-shadow:0 4px 0 var(--sunD)}
+.btn.sun:active{transform:translateY(3px);box-shadow:0 1px 0 var(--sunD)}
+.btn.main{background:var(--blue);color:#fff}
+.btn.main:disabled{opacity:.4}
+.btn.line{background:#fff;border:2px solid var(--line);color:var(--ink)}
+/* settings */
+.overlay{position:fixed;inset:0;z-index:10;background:rgba(9,18,60,.55);display:flex;align-items:flex-end;justify-content:center;padding-top:max(24px,env(safe-area-inset-top))}
+.panel{width:100%;max-width:560px;max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#fff;color:var(--ink);border-radius:22px 22px 0 0;padding:18px max(18px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));outline:none}
+@media (min-width:700px) and (min-height:640px){.overlay{align-items:center;padding:24px}.panel{border-radius:22px}}
+.phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.phead h2{font-size:32px}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--tint);font-size:26px;line-height:1;color:var(--ink)}
+fieldset{border:0;margin:0;padding:14px 0 16px;border-top:1px solid var(--line)}
+legend{float:left;width:100%;padding:0;margin-bottom:10px;font-weight:800;font-size:15px;color:var(--soft)}
+.ops{clear:both;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.op{position:relative;display:block}
+.op input{position:absolute;opacity:0;width:1px;height:1px}
+.op>span{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 10px;border:2px solid var(--line);border-radius:14px;font-weight:800;line-height:1.2}
+.op i{font:700 24px/1 var(--disp);font-style:normal;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--tint);color:var(--soft);flex:none}
+.op small{display:block;font-weight:600;color:var(--soft);font-size:13px;margin-top:2px}
+.op input:checked+span{border-color:var(--blue);background:#eef2ff}
+.op input:checked+span i{background:var(--blue);color:#fff}
+.op input:focus-visible+span{outline:3px solid var(--blue);outline-offset:2px}
+.bounds{clear:both;display:grid;grid-template-columns:minmax(0,1fr) 6em 6em;gap:8px 10px;align-items:center}
+.bounds .h{font-size:13px;font-weight:800;color:var(--soft);text-align:center}
+.bounds label{font-weight:700;line-height:1.2}
+.bounds input{width:100%;height:50px;border:2px solid var(--line);border-radius:12px;text-align:center;font-size:20px;font-weight:800;background:#fff;color:var(--ink);font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+.bounds input:focus{border-color:var(--blue);outline:none}
+.bounds input[aria-invalid=true]{border-color:#d93b3b;background:#fff1f1}
+.srow{clear:both;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.srow+.srow{margin-top:12px}
+.lbl{font-weight:800;line-height:1.25}
+.lbl small{display:block;font-weight:600;color:var(--soft);font-size:13px}
+.stepper{display:flex;align-items:center;border:2px solid var(--line);border-radius:14px;overflow:hidden;flex:none}
+.stepper button{width:52px;height:52px;border:0;background:var(--tint);font:700 28px/1 var(--disp);color:var(--blue)}
+.stepper button:active{background:#dbe2fa}
+.stepper button.off{color:#bcc3da}
+.val{min-width:4em;text-align:center;font:700 22px/1 var(--disp);font-variant-numeric:tabular-nums;white-space:nowrap}
+.voice{clear:both;display:flex;gap:10px;flex-wrap:wrap}
+.voice select{flex:1 1 12em;height:50px;border:2px solid var(--line);border-radius:12px;padding:0 40px 0 12px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%235b6690' stroke-width='2.2'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--ink);font-size:16px;font-weight:700;-webkit-appearance:none;appearance:none}
+.hint{font-size:14px;color:var(--soft);margin:10px 0 0;font-weight:600}
+.cmsg{margin:0 0 12px;padding:10px 12px;border-radius:12px;font-weight:700;font-size:15px}
+.cmsg.err{background:#fff1f1;color:#b42323}
+.cmsg.warn{background:#fff7dc;color:#6f5200}
+.pfoot{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;padding-top:16px;border-top:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){.speaking .dot{animation:none}.go,.btn{transition:none}}
+@media (max-width:460px){.ops{grid-template-columns:minmax(0,1fr);gap:8px}.op>span{min-height:52px}.op>span>span{flex:1;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.op small{margin:0;white-space:nowrap}.shead{padding-left:74px}}
+@media (max-width:360px){.bounds{grid-template-columns:minmax(0,1fr) 5em 5em}}
+</style>
+</head>
+<body>
+
+<section id="home" class="screen on" aria-labelledby="t1">
+  <header class="top">
+    <h1 id="t1">Calcul mental</h1>
+    <button id="cfgBtn" class="pill" type="button">Configurer</button>
+  </header>
+  <div class="stage">
+    <button id="go" class="go" type="button">Go</button>
+    <div class="sum">
+      <div id="sumOps" class="syms" role="img"></div>
+      <p id="sumTxt"></p>
+      <p id="sumRange" class="soft"></p>
+    </div>
+    <p id="homeMsg" class="msg" hidden></p>
+  </div>
+</section>
+
+<section id="run" class="screen">
+  <div class="stage">
+    <div class="dial">
+      <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="track" cx="100" cy="100" r="92"/><circle id="arc" class="arc" cx="100" cy="100" r="92"/></svg>
+      <div class="num" aria-live="polite"><div><span id="cur">1</span><span class="of">/&nbsp;<span id="tot">20</span></span></div></div>
+    </div>
+    <p class="phase"><span class="dot"></span><span id="phaseTxt">Prêt ?</span></p>
+  </div>
+  <button id="stop" class="pill" type="button">Arrêter</button>
+</section>
+
+<section id="done" class="screen">
+  <div class="sheet">
+    <div class="shead">
+      <h2>Corrigé</h2>
+      <p id="doneSub"></p>
+      <div class="btns">
+        <button id="again" class="btn sun" type="button">Recommencer</button>
+        <button id="homeBtn" class="btn line" type="button">Accueil</button>
+      </div>
+    </div>
+    <ol id="list" class="list"></ol>
+  </div>
+</section>
+
+<div id="cfg" class="overlay" hidden>
+  <form id="cfgForm" class="panel" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="t2" novalidate>
+    <div class="phead"><h2 id="t2">Configurer</h2><button type="button" id="cfgClose" class="x" aria-label="Fermer sans enregistrer">×</button></div>
+
+    <fieldset>
+      <legend>Opérations</legend>
+      <div class="ops">
+        <label class="op"><input type="checkbox" id="op-add"><span><i>+</i><span>Additions<small id="n-add"></small></span></span></label>
+        <label class="op"><input type="checkbox" id="op-sub"><span><i>−</i><span>Soustractions<small id="n-sub"></small></span></span></label>
+        <label class="op"><input type="checkbox" id="op-mul"><span><i>×</i><span>Multiplications<small id="n-mul"></small></span></span></label>
+        <label class="op"><input type="checkbox" id="op-div"><span><i>÷</i><span>Divisions<small id="n-div"></small></span></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Bornes</legend>
+      <div class="bounds">
+        <span></span><span class="h">min</span><span class="h">max</span>
+        <label for="aMin">1<sup>re</sup> opérande</label>
+        <input id="aMin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="1re opérande min">
+        <input id="aMax" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="1re opérande max">
+        <label for="bMin">2<sup>e</sup> opérande</label>
+        <input id="bMin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="2e opérande min">
+        <input id="bMax" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="2e opérande max">
+        <label for="rMin">Résultat</label>
+        <input id="rMin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Résultat min">
+        <input id="rMax" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Résultat max">
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Rythme</legend>
+      <div class="srow">
+        <span class="lbl" id="delayL">Délai<small>temps pour écrire, après chaque calcul</small></span>
+        <div class="stepper" data-k="delay"><button type="button" data-d="-1" tabindex="-1" aria-hidden="true">−</button><div id="delayV" class="val" role="spinbutton" tabindex="0" aria-labelledby="delayL" aria-valuemin="1" aria-valuemax="10"></div><button type="button" data-d="1" tabindex="-1" aria-hidden="true">+</button></div>
+      </div>
+      <div class="srow">
+        <span class="lbl" id="countL">Nombre de calculs<small>par exercice</small></span>
+        <div class="stepper" data-k="count"><button type="button" data-d="-1" tabindex="-1" aria-hidden="true">−</button><div id="countV" class="val" role="spinbutton" tabindex="0" aria-labelledby="countL" aria-valuemin="5" aria-valuemax="50"></div><button type="button" data-d="1" tabindex="-1" aria-hidden="true">+</button></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Voix</legend>
+      <div class="voice">
+        <select id="voice" aria-label="Voix"></select>
+        <button id="test" class="btn line" type="button">Tester</button>
+      </div>
+      <p class="hint">Pas de son ? Monte le volume et coupe le mode silencieux. D'autres voix françaises se téléchargent dans Réglages › Accessibilité › Contenu énoncé › Voix.</p>
+    </fieldset>
+
+    <p id="cfgMsg" class="cmsg" hidden></p>
+    <div class="pfoot">
+      <button id="reset" class="btn line" type="button">Valeurs par défaut</button>
+      <button id="save" class="btn main" type="submit">Enregistrer</button>
+    </div>
+  </form>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const OPS = {
+  add: { sym: '+', say: 'plus',       one: 'addition',       many: 'additions',       f: (a, b) => a + b },
+  sub: { sym: '−', say: 'moins',      one: 'soustraction',   many: 'soustractions',   f: (a, b) => a - b },
+  mul: { sym: '×', say: 'fois',       one: 'multiplication', many: 'multiplications', f: (a, b) => a * b },
+  div: { sym: '÷', say: 'divisé par', one: 'division',       many: 'divisions',       f: (a, b) => (b > 0 && a % b === 0 ? a / b : null) }
+};
+const ORDER = ['add', 'sub', 'mul', 'div'];
+const FIELDS = ['aMin', 'aMax', 'bMin', 'bMax', 'rMin', 'rMax'];
+const DEF = { ops: { add: true, sub: true, mul: false, div: false }, aMin: 1, aMax: 12, bMin: 1, bMax: 10, rMin: 0, rMax: 100, delay: 3, count: 20, voice: '' };
+const STEP = { delay: { min: 1, max: 10 }, count: { min: 5, max: 50 } };
+const KEY = 'calcul-mental-v1';
+const LIMIT = 200000;          // au-delà, tirage aléatoire au lieu d'énumérer toutes les paires
+const CIRC = 578.05;           // 2π × 92, périmètre de l'anneau
+const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+
+const clone = o => JSON.parse(JSON.stringify(o));
+const rnd = n => Math.floor(Math.random() * n);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const listFr = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1];
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* ---------- réglages mémorisés ---------- */
+function sanitize(s) {
+  const c = clone(DEF);
+  if (s && s.ops) for (const k of ORDER) c.ops[k] = !!s.ops[k];
+  for (const f of FIELDS) if (Number.isInteger(s[f]) && s[f] >= 0) c[f] = s[f];
+  if (Number.isInteger(s.delay)) c.delay = clamp(s.delay, 1, 10);
+  if (Number.isInteger(s.count)) c.count = clamp(s.count, 5, 50);
+  if (typeof s.voice === 'string') c.voice = s.voice;
+  return c;
+}
+function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') return sanitize(s); } catch (e) {} return clone(DEF); }
+function store() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
+let cfg = load(), draft = null;
+
+/* ---------- génération des calculs ---------- */
+// Toutes les paires (a, b) qui respectent les bornes des opérandes ET du résultat.
+function source(k, c) {
+  const f = OPS[k].f, nA = c.aMax - c.aMin + 1, nB = c.bMax - c.bMin + 1;
+  const res = (a, b) => { const r = f(a, b); return r !== null && r >= c.rMin && r <= c.rMax ? r : null; };
+  if (nA * nB <= LIMIT) {
+    const L = [];
+    for (let a = c.aMin; a <= c.aMax; a++) for (let b = c.bMin; b <= c.bMax; b++) { const r = res(a, b); if (r !== null) L.push(a, b, r); }
+    const n = L.length / 3;
+    return { size: n, draw: () => { if (!n) return null; const i = rnd(n) * 3; return [L[i], L[i + 1], L[i + 2]]; } };
+  }
+  const draw = () => { for (let t = 0; t < 20000; t++) { const a = c.aMin + rnd(nA), b = c.bMin + rnd(nB), r = res(a, b); if (r !== null) return [a, b, r]; } return null; };
+  return { size: draw() ? Infinity : 0, draw };
+}
+
+function check(c) {
+  const bad = [], sizes = {}; let err = '', warn = '';
+  for (const f of FIELDS) if (!Number.isInteger(c[f])) bad.push(f);
+  if (bad.length) err = 'Écris un nombre entier dans chaque case.';
+  else for (const p of 'abr') if (c[p + 'Min'] > c[p + 'Max']) { bad.push(p + 'Min', p + 'Max'); err = 'Chaque min doit être plus petit ou égal à son max.'; }
+  if (!err) for (const k of ORDER) sizes[k] = source(k, c).size;
+  const on = ORDER.filter(k => c.ops[k]);
+  if (!err && !on.length) err = 'Coche au moins une opération.';
+  const dead = err ? [] : on.filter(k => !sizes[k]);
+  if (!err && dead.length === on.length) err = 'Aucun calcul possible avec ces bornes.';
+  if (!err) {
+    if (dead.length) warn = `Aucune ${dead.map(k => OPS[k].one).join(' ni ')} possible avec ces bornes : ${dead.length > 1 ? 'elles seront ignorées' : 'elle sera ignorée'}.`;
+    const total = on.reduce((t, k) => t + sizes[k], 0);
+    if (total < c.count) { const s = total > 1 ? 's' : ''; warn += (warn ? ' ' : '') + `Seulement ${total} calcul${s} différent${s} possible${s} : certains reviendront.`; }
+  }
+  return { ok: !err, err, warn, bad, sizes };
+}
+
+function buildQuiz(c) {
+  const src = {};
+  for (const k of ORDER) if (c.ops[k]) { const s = source(k, c); if (s.size) src[k] = s; }
+  const keys = Object.keys(src); if (!keys.length) return null;
+  const total = keys.reduce((t, k) => t + src[k].size, 0);
+  const out = [], seen = new Set(); let bag = [], prev = '', guard = 0;
+  while (out.length < c.count && guard++ < c.count * 20) {
+    if (!bag.length) bag = shuffle(keys.slice());     // alterne les opérations de façon équilibrée
+    const k = bag.pop(); let pick = null;
+    for (let t = 0; t < 60; t++) {
+      const d = src[k].draw(); if (!d) break;
+      const q = { k, a: d[0], b: d[1], r: d[2], id: k + d[0] + '|' + d[1] };
+      if (!seen.has(q.id)) { pick = q; break; }       // évite les doublons tant que possible
+      if (!pick || pick.id === prev) pick = q;
+    }
+    if (!pick) continue;
+    if (seen.size >= total) seen.clear();
+    seen.add(pick.id); prev = pick.id; out.push(pick);
+  }
+  return out.length ? out : null;
+}
+const sayQ = q => `${q.a} ${OPS[q.k].say} ${q.b}`;
+
+/* ---------- voix ---------- */
+let voices = [];
+const keep = [];   // Safari : garder une référence, sinon onend peut ne jamais arriver
+const rankLang = l => { l = (l || '').toLowerCase().replace('_', '-'); return l === 'fr-ca' ? 0 : l === 'fr-fr' ? 1 : 2; };
+function loadVoices() {
+  if (!synth) return;
+  let all = []; try { all = synth.getVoices() || []; } catch (e) {}
+  const fr = all.filter(v => /^fr/i.test(v.lang)).sort((x, y) => rankLang(x.lang) - rankLang(y.lang) || (y.localService - x.localService) || x.name.localeCompare(y.name, 'fr'));
+  if (fr.length !== voices.length || fr.some((v, i) => v !== voices[i])) { voices = fr; fillVoices(); }
+}
+function fillVoices() {
+  const sel = $('voice'), cur = draft ? draft.voice : cfg.voice;
+  sel.innerHTML = '';
+  sel.add(new Option(voices.length ? 'Automatique (français)' : 'Voix par défaut', ''));
+  for (const v of voices) sel.add(new Option(`${v.name} (${v.lang})`, v.voiceURI));
+  sel.value = voices.some(v => v.voiceURI === cur) ? cur : '';
+}
+function speak(text, uri, done) {
+  let over = false, guard = 0;
+  const fin = () => { if (over) return; over = true; clearTimeout(guard); if (done) done(); };
+  guard = setTimeout(fin, 3500 + text.length * 160);   // filet de sécurité si onend ne vient pas
+  if (!synth) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    const v = voices.find(x => x.voiceURI === uri);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = voices.length ? voices[0].lang : 'fr-CA';
+    u.rate = 0.95; u.pitch = 1; u.volume = 1;
+    u.onend = fin; u.onerror = fin;
+    keep.push(u); if (keep.length > 8) keep.shift();
+    if (synth.paused) synth.resume();
+    synth.speak(u);
+  } catch (e) { fin(); }
+}
+
+/* ---------- écran allumé pendant l'exercice ---------- */
+let lock = null;
+async function wake(on) {
+  try {
+    if (on && !lock && navigator.wakeLock) {
+      const l = await navigator.wakeLock.request('screen');
+      if (!run) { l.release(); return; }
+      lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; });
+    } else if (!on && lock) { const l = lock; lock = null; await l.release(); }
+  } catch (e) { lock = null; }
+}
+
+/* ---------- déroulement ---------- */
+let runId = 0, run = null;
+function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); }
+function phase(p) {
+  const arc = $('arc');
+  $('run').classList.toggle('speaking', p === 'speak');
+  $('phaseTxt').textContent = p === 'intro' ? 'Prêt ?' : p === 'speak' ? 'Écoute bien…' : 'Écris ta réponse';
+  arc.style.transition = 'none'; arc.style.strokeDashoffset = CIRC;
+  if (p === 'wait') {
+    getComputedStyle(arc).strokeDashoffset;          // force le navigateur à repartir de zéro
+    arc.style.transition = `stroke-dashoffset ${cfg.delay}s linear`;
+    arc.style.strokeDashoffset = 0;
+  }
+}
+function start() {
+  if (!check(cfg).ok) { renderHome(); return; }
+  const quiz = buildQuiz(cfg); if (!quiz) return;
+  const id = ++runId;
+  run = { id, quiz, i: -1, t: 0 };
+  $('tot').textContent = quiz.length; $('cur').textContent = '1';
+  show('run'); phase('intro'); wake(true);
+  if (synth && (synth.speaking || synth.pending)) synth.cancel();
+  // iOS : la toute première phrase doit partir directement du toucher sur « Go »
+  speak('Prêt ? C’est parti !', cfg.voice, () => { if (id === runId) run.t = setTimeout(() => next(id), 600); });
+}
+function next(id) {
+  if (id !== runId || !run) return;
+  run.i++;
+  if (run.i >= run.quiz.length) { finish(); return; }
+  const q = run.quiz[run.i];
+  $('cur').textContent = run.i + 1;
+  phase('speak');
+  speak(sayQ(q), cfg.voice, () => {
+    if (id !== runId) return;
+    phase('wait');
+    run.t = setTimeout(() => next(id), cfg.delay * 1000);   // le délai commence quand la voix a fini
+  });
+}
+function finish() {
+  const qs = run.quiz;
+  $('list').innerHTML = qs.map((q, i) => `<li><span class="n">${i + 1})</span><span class="eq">${q.a} ${OPS[q.k].sym} ${q.b} = <b>${q.r}</b></span></li>`).join('');
+  const used = ORDER.filter(k => qs.some(q => q.k === k)).map(k => OPS[k].many);
+  $('doneSub').textContent = `${qs.length} calculs · ${listFr(used)}`;
+  run = null; wake(false); show('done'); $('done').scrollTop = 0;
+  speak('Terminé !', cfg.voice);
+}
+function stop() { runId++; if (run) clearTimeout(run.t); run = null; if (synth) synth.cancel(); wake(false); show('home'); }
+
+/* ---------- accueil ---------- */
+function renderHome() {
+  const on = ORDER.filter(k => cfg.ops[k]);
+  $('sumOps').innerHTML = ORDER.map(k => `<span class="sym${cfg.ops[k] ? ' on' : ''}">${OPS[k].sym}</span>`).join('');
+  $('sumOps').setAttribute('aria-label', on.length ? cap(listFr(on.map(k => OPS[k].many))) : 'Aucune opération');
+  $('sumTxt').textContent = `${cfg.count} calculs · ${cfg.delay} s pour répondre`;
+  $('sumRange').textContent = `1re opérande ${cfg.aMin}–${cfg.aMax} · 2e ${cfg.bMin}–${cfg.bMax} · résultat ${cfg.rMin}–${cfg.rMax}`;
+  const r = check(cfg);
+  const m = !synth ? 'Ce navigateur ne sait pas lire à voix haute. Ouvre la page dans Safari.' : !r.ok ? r.err + ' Touche « Configurer ».' : '';
+  $('homeMsg').textContent = m; $('homeMsg').hidden = !m;
+  $('go').disabled = !!m;
+}
+
+/* ---------- configuration ---------- */
+function openCfg() { draft = clone(cfg); fillCfg(); $('cfg').hidden = false; $('cfgForm').scrollTop = 0; $('cfgForm').focus({ preventScroll: true }); }
+function closeCfg() { if (document.activeElement) document.activeElement.blur(); $('cfg').hidden = true; draft = null; }
+function fillCfg() {
+  for (const k of ORDER) $('op-' + k).checked = draft.ops[k];
+  for (const f of FIELDS) $(f).value = Number.isInteger(draft[f]) ? draft[f] : '';
+  fillVoices(); renderSteps(); validate();
+}
+function renderSteps() {
+  for (const k in STEP) {
+    const v = draft[k], el = $(k + 'V'), st = el.parentElement;
+    el.textContent = k === 'delay' ? v + ' s' : String(v);
+    el.setAttribute('aria-valuenow', v);
+    el.setAttribute('aria-valuetext', k === 'delay' ? v + ' secondes' : v + ' calculs');
+    st.querySelector('[data-d="-1"]').classList.toggle('off', v <= STEP[k].min);
+    st.querySelector('[data-d="1"]').classList.toggle('off', v >= STEP[k].max);
+  }
+}
+function validate() {
+  const r = check(draft);
+  for (const f of FIELDS) $(f).setAttribute('aria-invalid', r.bad.includes(f));
+  for (const k of ORDER) {
+    const n = r.sizes[k];
+    $('n-' + k).textContent = n === undefined ? '' : n === Infinity ? 'beaucoup' : n === 0 ? 'aucun possible' : `${n} possible${n > 1 ? 's' : ''}`;
+  }
+  const m = $('cfgMsg');
+  m.textContent = r.err || r.warn; m.className = 'cmsg ' + (r.err ? 'err' : 'warn'); m.hidden = !(r.err || r.warn);
+  $('save').disabled = !r.ok;
+  return r;
+}
+
+$('cfgBtn').addEventListener('click', openCfg);
+$('cfgClose').addEventListener('click', closeCfg);
+$('cfg').addEventListener('click', e => { if (e.target === e.currentTarget) closeCfg(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cfg').hidden) closeCfg(); });
+for (const k of ORDER) $('op-' + k).addEventListener('change', e => { draft.ops[k] = e.target.checked; validate(); });
+for (const f of FIELDS) $(f).addEventListener('input', e => {
+  const el = e.target, v = el.value.replace(/\D/g, '').slice(0, 6);
+  if (v !== el.value) el.value = v;
+  draft[f] = v === '' ? null : parseInt(v, 10);
+  validate();
+});
+$('voice').addEventListener('change', e => { draft.voice = e.target.value; });
+$('test').addEventListener('click', () => {
+  const ok = check(draft).ok, q = ok ? buildQuiz(Object.assign({}, draft, { count: 1 })) : null;
+  if (synth && (synth.speaking || synth.pending)) synth.cancel();
+  speak(q ? sayQ(q[0]) : 'Bonjour !', draft.voice);
+});
+$('reset').addEventListener('click', () => { draft = Object.assign(clone(DEF), { voice: draft.voice }); fillCfg(); });
+$('cfgForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!validate().ok) return;
+  cfg = sanitize(draft); store(); renderHome(); closeCfg();
+});
+
+// Boutons − / + : un toucher = 1 pas, garder le doigt appuyé = défilement rapide
+for (const st of document.querySelectorAll('.stepper')) {
+  const k = st.dataset.k, { min, max } = STEP[k]; let tm = 0, iv = 0;
+  const halt = () => { clearTimeout(tm); clearInterval(iv); tm = iv = 0; };
+  const bump = d => { if (!draft) return; const v = clamp(draft[k] + d, min, max); if (v === draft[k]) { halt(); return; } draft[k] = v; renderSteps(); validate(); };
+  for (const b of st.querySelectorAll('button')) {
+    const d = +b.dataset.d;
+    b.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); halt(); bump(d); tm = setTimeout(() => { iv = setInterval(() => bump(d), 80); }, 420); });
+    b.addEventListener('click', e => { if (e.detail === 0) bump(d); });
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, halt);
+  st.addEventListener('pointerleave', halt);
+  st.querySelector('.val').addEventListener('keydown', e => {
+    const m = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5, Home: -99, End: 99 }[e.key];
+    if (m) { e.preventDefault(); bump(m); }
+  });
+}
+
+$('go').addEventListener('click', start);
+$('again').addEventListener('click', start);
+$('homeBtn').addEventListener('click', () => { if (synth) synth.cancel(); show('home'); });
+$('stop').addEventListener('click', stop);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && run) wake(true); });
+window.addEventListener('pagehide', () => { if (synth) synth.cancel(); });
+
+if (synth) {
+  loadVoices();
+  synth.onvoiceschanged = loadVoices;
+  let n = 0; const poll = setInterval(() => { loadVoices(); if (voices.length || ++n > 20) clearInterval(poll); }, 300);
+}
+fillVoices();
+renderHome();
+}
+</script>
+</body>
+</html>
